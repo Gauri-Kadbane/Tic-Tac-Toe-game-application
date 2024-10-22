@@ -45,3 +45,136 @@ fun GreetingPreview() {
         Greeting("Android")
     }
 }
+
+fun aiMove(board: Array<CharArray>, ai:Char, human:Char, difficulty:String): Pair<Int, Int>? {
+    if(difficulty == "Easy") {
+        return randomMove(board, ai, human)
+    }
+    else if(difficulty == "Medium") {
+        val randomNum = (0..1).random()
+        if(randomNum == 0) {
+            return randomMove(board, ai, human)
+        }
+        else {
+            return findBestMove(board, ai, human)
+        }
+    }
+    else if(difficulty == "Hard") {
+        return findBestMove(board, ai, human)
+    }
+    return null
+}
+
+fun randomMove(board: Array<CharArray>, player:Char, opponent:Char): Pair<Int, Int> {
+    var options = mutableListOf<Pair<Int, Int>>()
+    for (i in 0..2) {
+        for (j in 0..2) {
+            if (board[i][j] == ' ') {
+                options.add(Pair(i, j))
+            }
+        }
+    }
+    val randomNum = (0 until options.size).random()
+    return options[randomNum]
+}
+
+fun findBestMove(board: Array<CharArray>, player:Char, opponent:Char): Pair<Int, Int> {
+    var bestScore = -11
+    var bestMove = Pair(-1, -1)
+
+    for (i in 0..2) {
+        for (j in 0..2) {
+            if (board[i][j] == ' ') {
+                board[i][j] = player
+                val score = minimax(board, 0, false, player, opponent)
+                board[i][j] = ' '
+                if (score > bestScore) {
+                    bestScore = score
+                    bestMove = Pair(i, j)
+                }
+            }
+        }
+    }
+    return bestMove
+}
+
+fun minimax(board: Array<CharArray>, depth: Int, isMaximizing: Boolean, player:Char, opponent:Char): Int {
+    val winner = getWinner(board)
+    if (winner == 'O') {
+        return 10 - depth
+    }
+    if (winner == 'X') {
+        return depth - 10
+    }
+    if (isDraw(board)) {
+        return 0
+    }
+
+    if (isMaximizing) {
+        var bestScore = -11
+        for (i in 0..2) {
+            for (j in 0..2) {
+                if (board[i][j] == ' ') {
+                    board[i][j] = player
+                    val score = minimax(board, depth + 1, false, player, opponent)
+                    board[i][j] = ' '
+                    bestScore = maxOf(bestScore, score)
+                }
+            }
+        }
+        return bestScore
+    } else {
+        var bestScore = 11
+        for (i in 0..2) {
+            for (j in 0..2) {
+                if (board[i][j] == ' ') {
+                    board[i][j] = opponent
+                    val score = minimax(board, depth + 1, true, player, opponent)
+                    board[i][j] = ' '
+                    bestScore = minOf(bestScore, score)
+                }
+            }
+        }
+        return bestScore
+    }
+}
+
+fun getWinner(board: Array<CharArray>): Char {
+    val lines = listOf(
+        // Rows
+        listOf(Pair(0, 0), Pair(0, 1), Pair(0, 2)),
+        listOf(Pair(1, 0), Pair(1, 1), Pair(1, 2)),
+        listOf(Pair(2, 0), Pair(2, 1), Pair(2, 2)),
+
+        // Columns
+        listOf(Pair(0, 0), Pair(1, 0), Pair(2, 0)),
+        listOf(Pair(0, 1), Pair(1, 1), Pair(2, 1)),
+        listOf(Pair(0, 2), Pair(1, 2), Pair(2, 2)),
+
+        // Diagonals
+        listOf(Pair(0, 0), Pair(1, 1), Pair(2, 2)),
+        listOf(Pair(0, 2), Pair(1, 1), Pair(2, 0))
+    )
+
+    for (line in lines) {
+        val (a, b, c) = line
+        if (board[a.first][a.second] != ' ' &&
+            board[a.first][a.second] == board[b.first][b.second] &&
+            board[a.first][a.second] == board[c.first][c.second])
+        {
+            return board[a.first][a.second]
+        }
+    }
+    return ' '
+}
+
+fun isDraw(board: Array<CharArray>): Boolean {
+    for (i in 0..2) {
+        for (j in 0..2) {
+            if (board[i][j] == ' ') {
+                return false
+            }
+        }
+    }
+    return true
+}
