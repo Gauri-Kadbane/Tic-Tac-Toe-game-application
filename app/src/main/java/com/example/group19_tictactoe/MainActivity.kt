@@ -102,6 +102,7 @@ fun findBestMove(board: Array<CharArray>, player:Char, opponent:Char): Pair<Int,
 
 fun minimax(board: Array<CharArray>, depth: Int, isMaximizing: Boolean,
             player:Char, opponent:Char, alpha:Int, beta:Int): Int {
+    //Psuedocode found here: https://github.com/GeorgeSeif/Tic-Tac-Toe-AI
     val winner = getWinner(board)
     if (winner == player) {
         return 10 - depth
