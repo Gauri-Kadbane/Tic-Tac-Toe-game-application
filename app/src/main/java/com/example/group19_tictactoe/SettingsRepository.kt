@@ -13,4 +13,10 @@ class SettingsRepository(context: Context) {
     fun getDifficulty(): String {
         return preferences.getString("difficulty", "EASY") ?: "EASY"
     }
+
+    fun resetSettings() {
+        preferences.edit()
+            .putString("difficulty", "EASY")
+            .apply()
+    }
 }
