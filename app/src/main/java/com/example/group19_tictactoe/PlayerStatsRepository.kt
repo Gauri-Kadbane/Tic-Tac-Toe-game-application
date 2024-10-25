@@ -25,4 +25,12 @@ class PlayerStatsRepository(context: Context) {
             "total_losses" to preferences.getInt("total_losses", 0)
         )
     }
+
+    fun resetStats() {
+        preferences.edit()
+            .putInt("total_games", 0)
+            .putInt("total_wins", 0)
+            .putInt("total_losses", 0)
+            .apply()
+    }
 }
