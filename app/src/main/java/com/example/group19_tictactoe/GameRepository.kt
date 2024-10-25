@@ -59,4 +59,14 @@ class GameRepository(context: Context) {
         cursor.close()
         return games
     }
+
+    fun saveGameResult(date: String, winner: String, difficulty: String) {
+        val db = dbHelper.writableDatabase
+        val values = ContentValues().apply {
+            put(DatabaseHelper.COLUMN_DATE, date)
+            put(DatabaseHelper.COLUMN_WINNER, winner)
+            put(DatabaseHelper.COLUMN_DIFFICULTY, difficulty)
+        }
+        db.insert(DatabaseHelper.TABLE_NAME, null, values)
+    }
 }
