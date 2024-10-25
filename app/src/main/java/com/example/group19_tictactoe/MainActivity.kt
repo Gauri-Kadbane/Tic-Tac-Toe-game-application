@@ -4,19 +4,23 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.example.group19_tictactoe.ui.theme.Group19_TicTacToeTheme
 
 class MainActivity : ComponentActivity() {
     private lateinit var playerStatsRepository: PlayerStatsRepository
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var gameRepository: GameRepository
+    private lateinit var backupManager: BackupManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,26 +28,83 @@ class MainActivity : ComponentActivity() {
         setContent {
             Group19_TicTacToeTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
+                    MainScreen(
+                        onResetGameData = { resetGameData() },
+                        onBackupData = { performBackup() },
+                        onRestoreData = { performRestore() },
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
             }
         }
 
+        // Initialize repositories
         playerStatsRepository = PlayerStatsRepository(this)
         settingsRepository = SettingsRepository(this)
         gameRepository = GameRepository(this)
-
-        // Example: Reset game data, stats, and settings if required
-        resetGameData()
+        backupManager = BackupManager(this)
     }
 
+    // Method to reset game data, stats, and settings
     private fun resetGameData() {
         gameRepository.resetGameData()
         playerStatsRepository.resetStats()
         settingsRepository.resetSettings()
+    }
+
+    // Method to perform backup of game-related data
+    private fun performBackup() {
+        val stats = playerStatsRepository.getStats()
+        val difficulty = settingsRepository.getDifficulty()
+        val backupData = "Stats: $stats, Difficulty: $difficulty"
+        backupManager.backupGameData(backupData)
+    }
+
+    // Method to perform restore of game-related data
+    private fun performRestore() {
+        val (restoredData, restoredStats) = backupManager.restoreGameData()
+        // Use restored data if necessary
+        println("Restored Data: $restoredData")
+        println("Restored Stats: $restoredStats")
+    }
+}
+
+@Composable
+fun MainScreen(
+    onResetGameData: () -> Unit,
+    onBackupData: () -> Unit,
+    onRestoreData: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(16.dp)
+    ) {
+        // Greeting message
+        Greeting(name = "Android")
+
+        // Reset game data button
+        Button(
+            onClick = { onResetGameData() },
+            modifier = Modifier.padding(top = 16.dp)
+        ) {
+            Text(text = "Reset Game Data")
+        }
+
+        // Backup data button
+        Button(
+            onClick = { onBackupData() },
+            modifier = Modifier.padding(top = 16.dp)
+        ) {
+            Text(text = "Backup Data")
+        }
+
+        // Restore data button
+        Button(
+            onClick = { onRestoreData() },
+            modifier = Modifier.padding(top = 16.dp)
+        ) {
+            Text(text = "Restore Data")
+        }
     }
 }
 
