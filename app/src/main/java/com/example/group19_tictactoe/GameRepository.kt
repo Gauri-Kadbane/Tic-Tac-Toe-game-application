@@ -69,4 +69,9 @@ class GameRepository(context: Context) {
         }
         db.insert(DatabaseHelper.TABLE_NAME, null, values)
     }
+
+    fun resetGameData() {
+        val db = dbHelper.writableDatabase
+        db.delete(DatabaseHelper.TABLE_NAME, null, null)
+    }
 }
