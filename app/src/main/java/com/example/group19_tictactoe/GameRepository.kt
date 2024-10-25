@@ -36,4 +36,27 @@ class GameRepository(context: Context) {
         cursor.close()
         return games
     }
+
+    fun getGamesByDifficulty(difficulty: String): List<GameRecord> {
+        val db = dbHelper.readableDatabase
+        val cursor: Cursor = db.query(
+            DatabaseHelper.TABLE_NAME,
+            null,
+            "${DatabaseHelper.COLUMN_DIFFICULTY} = ?",
+            arrayOf(difficulty),
+            null, null, null
+        )
+        val games = mutableListOf<GameRecord>()
+        with(cursor) {
+            while (moveToNext()) {
+                val id = getInt(getColumnIndexOrThrow(DatabaseHelper.COLUMN_ID))
+                val date = getString(getColumnIndexOrThrow(DatabaseHelper.COLUMN_DATE))
+                val winner = getString(getColumnIndexOrThrow(DatabaseHelper.COLUMN_WINNER))
+                val difficultyLevel = getString(getColumnIndexOrThrow(DatabaseHelper.COLUMN_DIFFICULTY))
+                games.add(GameRecord(id, date, winner, difficultyLevel))
+            }
+        }
+        cursor.close()
+        return games
+    }
 }
