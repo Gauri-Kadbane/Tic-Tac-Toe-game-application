@@ -14,6 +14,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.example.group19_tictactoe.ui.theme.Group19_TicTacToeTheme
 
 class MainActivity : ComponentActivity() {
+    private lateinit var playerStatsRepository: PlayerStatsRepository
+    private lateinit var settingsRepository: SettingsRepository
+    private lateinit var gameRepository: GameRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -27,6 +31,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+
+        playerStatsRepository = PlayerStatsRepository(this)
+        settingsRepository = SettingsRepository(this)
+        gameRepository = GameRepository(this)
+
+        // Example: Reset game data, stats, and settings if required
+        resetGameData()
+    }
+
+    private fun resetGameData() {
+        gameRepository.resetGameData()
+        playerStatsRepository.resetStats()
+        settingsRepository.resetSettings()
     }
 }
 
