@@ -6,10 +6,10 @@ import android.content.SharedPreferences
 class PlayerStatsRepository(context: Context) {
     private val preferences: SharedPreferences = context.getSharedPreferences("player_stats", Context.MODE_PRIVATE)
 
-    fun updateStats(won: Boolean) {
+    fun updateStats(won: String) {
         val totalGames = preferences.getInt("total_games", 0) + 1
-        val totalWins = preferences.getInt("total_wins", 0) + if (won) 1 else 0
-        val totalLosses = preferences.getInt("total_losses", 0) + if (won) 0 else 1
+        val totalWins = preferences.getInt("total_wins", 0) + if (won == "X") 1 else 0
+        val totalLosses = preferences.getInt("total_losses", 0) + if (won == "O") 1 else 0
 
         preferences.edit()
             .putInt("total_games", totalGames)

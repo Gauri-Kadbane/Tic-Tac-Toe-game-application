@@ -12,7 +12,7 @@ class BackupManager(private val context: Context) {
     fun backupGameData(data: String) {
         val stats = playerStatsRepository.getStats()
         val difficulty = settingsRepository.getDifficulty()
-        val backupContent = "$data\nStats:$stats\nDifficulty:$difficulty"
+        val backupContent = "Stats:$stats\nDifficulty:$difficulty"
         backupFile.writeText(backupContent)
     }
 
@@ -29,9 +29,11 @@ class BackupManager(private val context: Context) {
     }
 
     private fun parseStats(statsString: String): Map<String, Int> {
+
         return statsString.removeSurrounding("{", "}").split(", ").associate {
             val (key, value) = it.split("=")
             key to value.toInt()
         }
+
     }
 }

@@ -13,68 +13,483 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.group19_tictactoe.ui.theme.Group19_TicTacToeTheme
 import android.content.Context
+import android.util.Log
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.Divider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.group19_tictactoe.ui.theme.T3Theme
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+sealed class Screen(val route: String) {
+    object Game : Screen("game")
+    object Settings : Screen("settings")
+    object PastGames : Screen("past_games")
+}
+
 class MainActivity : ComponentActivity() {
 
     private var game_difficulty: String = "Medium"
-    private lateinit var gameRepository: GameRepository
+    private var gameRepository: GameRepository  = GameRepository(this)
+
+    private lateinit var playerStatsRepository: PlayerStatsRepository
+    private lateinit var settingsRepository: SettingsRepository
+    private lateinit var backupManager: BackupManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            Group19_TicTacToeTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
+            T3Theme {
+                MainApp()
+            }
+            playerStatsRepository = PlayerStatsRepository(this)
+            settingsRepository = SettingsRepository(this)
+            backupManager = BackupManager(this)
+        }
+    }
+
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    fun MainApp() {
+        val navController = rememberNavController()
+
+        Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = Screen.Game.route,
+                Modifier.padding(innerPadding)
+            ) {
+                composable(Screen.Game.route) { GameScreen(navController, game_difficulty) } // Pass the existing game_difficulty
+                composable(Screen.Settings.route) {
+                    SettingsScreen(
+                        navController = navController,
+                        selectedDifficulty = game_difficulty, // Pass the current difficulty
+                        onDifficultySelected = { selectedDifficulty ->
+                            game_difficulty = selectedDifficulty // Update game_difficulty directly
+                        }
                     )
                 }
+                composable(Screen.PastGames.route) { PastGamesScreen(navController) }
             }
-                // Setup Navigation
-                AppNavHost()
-
-               //v
-        }
-        gameRepository = GameRepository(this)
-        startGame()
-    }
-
-    @Composable
-    fun AppNavHost() {
-        val navController = rememberNavController()
-        NavHost(navController, startDestination = "main") {
-            composable("main") { MainScreen(navController) }
-            composable("past_games") { PastGamesScreen(onBackButtonClick = { navController.popBackStack() }) }
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    fun MainScreen(navController: NavHostController) {
-        // Main Screen Content
-        Box(
+    fun GameScreen(navController: NavController, gameDifficulty: String) {
+        var boardState by remember { mutableStateOf(Array(3) { CharArray(3) { ' ' } }) }
+        var currentPlayer by remember { mutableStateOf('X') }
+        var winner by remember { mutableStateOf("") }
+        var winningPositions by remember { mutableStateOf(setOf<Pair<Int, Int>>()) } // To track winning positions
+        var win = ""
+
+        // Method to reset game data, stats, and settings
+        fun resetGameData() {
+            gameRepository.resetGameData()
+            playerStatsRepository.resetStats()
+            settingsRepository.resetSettings()
+        }
+
+        // Method to perform backup of game-related data
+        fun performBackup() {
+            val stats = playerStatsRepository.getStats()
+            val difficulty = settingsRepository.getDifficulty()
+            val backupData = "Stats: $stats, Difficulty: $difficulty"
+            backupManager.backupGameData(backupData)
+            Toast.makeText(this,"Backup saved in /data/data/com.example/group19_tictactoe/files/backup.txt",Toast.LENGTH_LONG).show()
+           }
+
+        // Method to perform restore of game-related data
+        fun performRestore() {
+            val (restoredData, restoredStats) = backupManager.restoreGameData()
+            Toast.makeText(this,"Restoration Performed. Loading Status...",Toast.LENGTH_LONG).show()
+            Toast.makeText(this,"STATS: "+restoredData,Toast.LENGTH_LONG).show()
+
+    }
+
+        fun winningpos() {
+            // Check rows, columns, and diagonals for a winner
+            for (i in 0 until 3) {
+                if (boardState[i][0]!=' ' && boardState[i][0] == boardState[i][1] && boardState[i][1] == boardState[i][2]) {
+                    winningPositions = setOf(Pair(i, 0), Pair(i, 1), Pair(i, 2)) // Row winner
+
+                }
+                if (boardState[0][i]!=' ' && boardState[0][i] == boardState[1][i] && boardState[1][i] == boardState[2][i]) {
+                    winningPositions = setOf(Pair(0, i), Pair(1, i), Pair(2, i)) // Column winner
+
+                }
+            }
+            // Check diagonals
+            if (boardState[0][0]!=' ' && boardState[0][0] == boardState[1][1] && boardState[1][1] == boardState[2][2]) {
+                winningPositions = setOf(Pair(0, 0), Pair(1, 1), Pair(2, 2)) // Diagonal winner
+
+            }
+            if (boardState[0][2]!=' ' && boardState[0][2] == boardState[1][1] && boardState[1][1] == boardState[2][0]) {
+                winningPositions = setOf(Pair(0, 2), Pair(1, 1), Pair(2, 0)) // Diagonal winner
+
+            }
+
+        }
+
+        // Function to handle player moves
+        fun makeMove(row: Int, col: Int) {
+            if (boardState[row][col] == ' ' && winner.isEmpty()) {
+                boardState[row][col] = currentPlayer
+                win = getWinner(boardState)
+                if(win.isEmpty())
+                {
+                    win = isDraw(boardState)
+                    winner = win
+
+                }
+                else
+                    winner = win
+                winningpos()
+
+                if (winner.isEmpty()) {
+                    currentPlayer = if (currentPlayer == 'X') 'O' else 'X' // Alternate player
+
+                    if(currentPlayer == 'O')
+                    {
+                        val aiMoveResult = aiMove(boardState, 'O', 'X', gameDifficulty) // AI makes its move
+
+                        if(aiMoveResult!=null) {
+                            val (row, col) = aiMoveResult
+                            boardState[row][col] = currentPlayer
+                        }
+                    }
+
+                    win = getWinner(boardState)
+                    if(win.isEmpty())
+                    {
+                        win = isDraw(boardState)
+                        winner = win
+                    }
+                    else
+                        winner = win
+
+                    winningpos()
+
+                    if (winner.isEmpty()) {
+                        currentPlayer = if (currentPlayer == 'O') 'X' else 'O' // Alternate player
+                    }
+
+                }
+            }
+        }
+
+        // Reset game
+        fun resetGame() {
+            boardState = Array(3) { CharArray(3) { ' ' } }
+            currentPlayer = 'X'
+            winner = ""
+            winningPositions = setOf()
+        }
+
+        fun getCurrentDate(): String {
+            // Implement your date fetching logic here
+            val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+            return dateFormat.format(Date())
+        }
+
+        fun endGame() {
+            val date = getCurrentDate() // Implement this function to fetch the current date
+            // Add game record to the database
+            Log.d("GameRecord", "Date: $date, Winner: $winner, Difficulty: $gameDifficulty")
+            gameRepository.addGameRecord(date, winner, gameDifficulty)
+        }
+
+        // Show the winner mark temporarily
+        LaunchedEffect(winner) {
+            if (winner.isNotEmpty()) {
+                delay(4000) // Wait for 4 seconds
+                endGame()
+                if(winner=="X")
+                    playerStatsRepository.updateStats(winner)
+
+                else
+                    playerStatsRepository.updateStats(winner)
+                settingsRepository.saveDifficulty(gameDifficulty)
+                resetGame() // Reset the game after displaying the winner
+
+            } else if (winner == "Draw") {
+                delay(4000) // Wait for 4 second
+                endGame()
+                settingsRepository.saveDifficulty(gameDifficulty)
+                resetGame() // Reset the game after displaying the draw
+
+            }
+
+        }
+
+
+        Scaffold(
+            topBar = {
+                TopAppBar(title = { Text("TIC-TAC-TOE") })
+            }
+        ) { padding ->
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(text = if (winner.isEmpty()) "Current Player: $currentPlayer" else "Winner: $winner", fontSize = 20.sp)
+
+                // Game Board (3x3 Grid)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    repeat(3) { row ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            repeat(3) { col ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(80.dp)
+                                        .padding(4.dp)
+                                        .background(MaterialTheme.colorScheme.primaryContainer)
+                                        .background(
+                                            when {
+                                                winner == "Draw" -> Color.Gray // Set all boxes to gray if it's a draw
+                                                winningPositions.contains(
+                                                    Pair(
+                                                        row,
+                                                        col
+                                                    )
+                                                ) -> Color.Gray // Winning boxes turn gray
+                                                else -> Color.Transparent
+                                            }
+                                        )
+                                        .clickable { makeMove(row, col) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(text = boardState[row][col].toString(), fontSize = 40.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Button(onClick = { resetGame() }) {
+                    Text("Restart Game")
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    Button(onClick = { navController.navigate(Screen.Settings.route) }) {
+                        Text("Settings")
+                    }
+                    Button(onClick = { navController.navigate(Screen.PastGames.route) }) {
+                        Text("Past Games")
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween // Change made here
+                ) {
+                    Button(onClick = { performBackup() }) {
+                        Text("Backup Data")
+                    }
+                    Button(onClick = { performRestore() }) {
+                        Text("Restore Data")
+                    }
+                    Button(onClick = { resetGameData() }) {
+                        Text("Reset Data")
+                    }
+                }
+
+            }
+
+
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    fun SettingsScreen(
+        navController: NavController,
+        selectedDifficulty: String,
+        onDifficultySelected: (String) -> Unit // Add this parameter
+    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(title = { Text("Settings") })
+            }
+        ) { padding ->
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Select Difficulty Level", style = MaterialTheme.typography.headlineMedium)
+
+                // Difficulty Radio Buttons
+                val difficultyLevels = listOf("Easy", "Medium", "Hard")
+                var selectedDifficulty by remember { mutableStateOf("Easy") }
+
+                Column {
+                    difficultyLevels.forEach { level ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedDifficulty == level,
+                                onClick = {
+                                    selectedDifficulty = level
+                                    onDifficultySelected(level) // Update game_difficulty
+                                }
+                            )
+                            Text(level)
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Button(onClick = { navController.navigate(Screen.Game.route) }) {
+                    Text("Back to Game")
+                }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    fun PastGamesScreen(navController: NavController) {
+
+        val gameRecords = remember { gameRepository.getAllGames() }
+
+        Scaffold(
+
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                verticalArrangement = Arrangement.SpaceBetween // Space between title and button
+            ) {
+                // Title with yellow background
+                Text(
+                    text = "Past Games",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.Yellow) // Yellow background
+                        .padding(16.dp), // Padding around the text
+                    style = MaterialTheme.typography.headlineMedium,
+                    textAlign = TextAlign.Center // Center the text
+                )
+
+                // Back button at the bottom
+                Button(
+                    onClick = { navController.navigate(Screen.Game.route) },
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally) // Center the button horizontally
+                        .padding(16.dp) // Padding around the button
+                ) {
+                    Text("Back to Game")
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    Text("Date", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("Winner", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("Difficulty", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                }
+
+                // Divider line
+                Divider()
+
+                // Display game records
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f) // Take remaining space
+                        .fillMaxSize() // Fill available space for scrolling
+                ) {
+                    items(gameRecords) { game ->
+                        GameRecordRow(game) // Call a composable to display each game record in a row
+                    }
+                }
+
+
+            }
+        }
+    }
+
+    @Composable
+    fun GameRecordRow(game: GameRecord) {
+        // Layout for a single game record in a table row
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            Button(onClick = { navController.navigate("past_games") }) {
-                Text("Go to Past Games") //need to modify according to the UI
-            }
+            Text(game.date, modifier = Modifier.weight(1f))
+            Text(game.winner, modifier = Modifier.weight(1f))
+            Text(game.difficulty, modifier = Modifier.weight(1f))
         }
     }
+
 
     @Composable
     private fun Greeting(name: String, modifier: Modifier = Modifier) {
@@ -82,73 +497,6 @@ class MainActivity : ComponentActivity() {
             text = "Hello $name!",
             modifier = modifier
         )
-    }
-
-    private fun startGame() {
-        /*
-
-    UI Code to get the difficulty settings
-
-     */
-
-        val winner = playTicTacToe()
-
-        val date = getCurrentDate() // Implement this function to fetch the current date
-
-        // Add game record to the database
-        gameRepository.addGameRecord(date, winner, game_difficulty)
-    }
-
-    private fun getCurrentDate(): String {
-        // Implement your date fetching logic here
-        val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-        return dateFormat.format(Date())
-    }
-
-    private fun playTicTacToe(): Char {
-        val board = Array(3) { CharArray(3) { ' ' } }
-        var currentPlayer = 'X'
-
-        while (true) { // Main game loop
-            if (currentPlayer == 'X') {
-
-                //Human's turn
-                val (row, col) = getPlayerMove() //get the player to click a node in the board and return the coordinates
-                if (board[row][col] == ' ') {
-                    board[row][col] = currentPlayer
-
-
-                    when (val winner = getWinner(board)) {
-                        'X' -> return 'X' // Human player wins
-                        'O' -> return 'O' // AI wins
-                        ' ' -> if (isDraw(board)) return ' ' // Draw
-                    }
-
-                    // Switch to AI's turn
-                    currentPlayer = 'O'
-                } else {
-                    Toast.makeText(this@MainActivity, "Cell already occupied! Try again.", Toast.LENGTH_SHORT)
-                        .show()
-                }
-
-            } else {
-                // AI's turn
-                val aiMoveResult = aiMove(board, 'O', 'X', game_difficulty) // AI makes its move
-
-                if(aiMoveResult!=null) {
-                    val (row, col) = aiMoveResult
-                    board[row][col] = currentPlayer
-                }
-
-                when (val winner = getWinner(board)) {
-                    'X' -> return 'X'
-                    'O' -> return 'O'
-                    ' ' -> if (isDraw(board)) return ' '
-                }
-
-                currentPlayer = 'X'
-            }
-        }
     }
 
     @Preview(showBackground = true)
@@ -160,6 +508,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun aiMove(board: Array<CharArray>, ai: Char,human: Char, difficulty: String): Pair<Int, Int>? {
+
+        if (board.all { row -> row.all { cell -> cell != ' ' } }) {
+            // Return null if no moves are available (indicating a draw)
+            return null
+        }
 
         if (difficulty == "Easy") {
             return randomMove(board)
@@ -176,7 +529,7 @@ class MainActivity : ComponentActivity() {
         return null
     }
 
-    private fun randomMove(board: Array<CharArray>): Pair<Int, Int> {
+    private fun randomMove(board: Array<CharArray>): Pair<Int, Int>? {
         var options = mutableListOf<Pair<Int, Int>>()
         for (i in 0..2) {
             for (j in 0..2) {
@@ -185,6 +538,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+
+        if (options.isEmpty()) {
+            return null // No moves left
+        }
+
         val randomNum = (0 until options.size).random()
         return options[randomNum]
     }
@@ -218,13 +576,13 @@ class MainActivity : ComponentActivity() {
     ): Int {
         //Psuedocode found here: https://github.com/GeorgeSeif/Tic-Tac-Toe-AI
         val winner = getWinner(board)
-        if (winner == player) {
+        if (winner == player.toString()) {
             return 10 - depth
         }
-        if (winner == opponent) {
+        if (winner == opponent.toString()) {
             return depth - 10
         }
-        if (isDraw(board)) {
+        if (isDraw(board)=="Draw") {
             return 0
         }
 
@@ -274,7 +632,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun getWinner(board: Array<CharArray>): Char {
+    private fun getWinner(board: Array<CharArray>): String {
         val lines = listOf(
             // Rows
             listOf(Pair(0, 0), Pair(0, 1), Pair(0, 2)),
@@ -297,20 +655,20 @@ class MainActivity : ComponentActivity() {
                 board[a.first][a.second] == board[b.first][b.second] &&
                 board[a.first][a.second] == board[c.first][c.second]
             ) {
-                return board[a.first][a.second]
+                return board[a.first][a.second].toString()
             }
         }
-        return ' '
+        return ""
     }
 
-    private fun isDraw(board: Array<CharArray>): Boolean {
+    private fun isDraw(board: Array<CharArray>): String {
         for (i in 0..2) {
             for (j in 0..2) {
                 if (board[i][j] == ' ') {
-                    return false
+                    return ""
                 }
             }
         }
-        return true
+        return "Draw"
     }
 }
