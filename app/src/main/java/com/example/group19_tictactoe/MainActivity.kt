@@ -326,7 +326,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = if (winner.isEmpty()) "Current Player: $currentPlayer" else "Winner: $winner",
+                    //text = if (winner.isEmpty()) "Current Player: $currentPlayer" else "Winner: $winner",
+                    text = if (winner.isEmpty()) "Current Player: ${if (currentPlayer == 'X') "✖" else if (winner == "O") "❍" else currentPlayer}" else "Winner: ${if (winner == "X") "✖" else if (winner == "O") "❍" else winner}",
                     fontSize = 20.sp
                 )
 
