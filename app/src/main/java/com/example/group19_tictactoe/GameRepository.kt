@@ -52,7 +52,8 @@ class GameRepository(context: Context) {
                 val id = getInt(getColumnIndexOrThrow(DatabaseHelper.COLUMN_ID))
                 val date = getString(getColumnIndexOrThrow(DatabaseHelper.COLUMN_DATE))
                 val winner = getString(getColumnIndexOrThrow(DatabaseHelper.COLUMN_WINNER))
-                val difficultyLevel = getString(getColumnIndexOrThrow(DatabaseHelper.COLUMN_DIFFICULTY))
+                val difficultyLevel =
+                    getString(getColumnIndexOrThrow(DatabaseHelper.COLUMN_DIFFICULTY))
                 games.add(GameRecord(id, date, winner, difficultyLevel))
             }
         }
