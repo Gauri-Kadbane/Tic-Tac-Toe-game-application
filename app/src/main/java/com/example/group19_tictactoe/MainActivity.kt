@@ -3,7 +3,6 @@ package com.example.group19_tictactoe
 import android.app.AlertDialog
 import android.os.Bundle
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -40,7 +39,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -174,15 +172,18 @@ class MainActivity : ComponentActivity() {
                     winningPositions.value = setOf(Pair(i, 0), Pair(i, 1), Pair(i, 2)) // Row winner
                 }
                 if (boardState.value[0][i] != ' ' && boardState.value[0][i] == boardState.value[1][i] && boardState.value[1][i] == boardState.value[2][i]) {
-                    winningPositions.value = setOf(Pair(0, i), Pair(1, i), Pair(2, i)) // Column winner
+                    winningPositions.value =
+                        setOf(Pair(0, i), Pair(1, i), Pair(2, i)) // Column winner
                 }
             }
             // Check diagonals
             if (boardState.value[0][0] != ' ' && boardState.value[0][0] == boardState.value[1][1] && boardState.value[1][1] == boardState.value[2][2]) {
-                winningPositions.value = setOf(Pair(0, 0), Pair(1, 1), Pair(2, 2)) // Diagonal winner
+                winningPositions.value =
+                    setOf(Pair(0, 0), Pair(1, 1), Pair(2, 2)) // Diagonal winner
             }
             if (boardState.value[0][2] != ' ' && boardState.value[0][2] == boardState.value[1][1] && boardState.value[1][1] == boardState.value[2][0]) {
-                winningPositions.value = setOf(Pair(0, 2), Pair(1, 1), Pair(2, 0)) // Diagonal winner
+                winningPositions.value =
+                    setOf(Pair(0, 2), Pair(1, 1), Pair(2, 0)) // Diagonal winner
             }
         }
 
@@ -245,14 +246,12 @@ class MainActivity : ComponentActivity() {
             val date = getCurrentDate() // Implement this function to fetch the current date
             // Add game record to the database
             Log.d("GameRecord", "Date: $date, Winner: $winner, Difficulty: $gameDifficulty")
-            if(winner=="X")
-            gameRepository.addGameRecord(date, "Human", gameDifficulty)
-
-            else if(winner=="O")
-                gameRepository.addGameRecord(date, "Computer", gameDifficulty)
-
+            if (winner.value == "X")
+                gameRepository.addGameRecord(date, "Human", gameDifficulty.value)
+            else if (winner.value == "O")
+                gameRepository.addGameRecord(date, "Computer", gameDifficulty.value)
             else
-                gameRepository.addGameRecord(date, winner, gameDifficulty)
+                gameRepository.addGameRecord(date, winner.value, gameDifficulty.value)
         }
 
         // Show the winner mark temporarily
@@ -350,7 +349,8 @@ class MainActivity : ComponentActivity() {
                             horizontalArrangement = Arrangement.Center
                         ) {
                             repeat(3) { col ->
-                                val isWinningPosition = winningPositions.value.contains(Pair(row, col))
+                                val isWinningPosition =
+                                    winningPositions.value.contains(Pair(row, col))
                                 val boxColor = when {
                                     winner.value == "Draw" -> Color(0xFFC0C0C0) // Set all boxes to silver if it's a draw
                                     isWinningPosition -> Color(0xFFC0C0C0) // Winning boxes turn silver
@@ -489,7 +489,8 @@ class MainActivity : ComponentActivity() {
                                 selected = currentDifficulty == level,
                                 onClick = {
                                     currentDifficulty = level
-                                    gameViewModel.gameDifficulty.value = level // Update game difficulty
+                                    gameViewModel.gameDifficulty.value =
+                                        level // Update game difficulty
                                 }
                             )
                             Text(level)
