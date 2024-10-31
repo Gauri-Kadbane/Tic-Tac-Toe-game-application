@@ -1,5 +1,6 @@
 package com.example.group19_tictactoe
 
+import android.app.AlertDialog
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
@@ -140,19 +141,29 @@ class MainActivity : ComponentActivity() {
             val difficulty = settingsRepository.getDifficulty()
             val backupData = "Stats: $stats, Difficulty: $difficulty"
             backupManager.backupGameData(backupData)
-            Toast.makeText(
-                navController.context,
-                "Backup saved in /data/data/com.example/group19_tictactoe/files/backup.txt",
-                Toast.LENGTH_LONG
-            ).show()
+
+            //dialogue box for backup msg
+            val builder = AlertDialog.Builder(this)
+            builder.setTitle("Backup Completed")
+            builder.setMessage("Backup saved in /data/data/com.example/group19_tictactoe/files/backup.txt")
+            builder.setPositiveButton("OK") { dialog, _ ->
+                dialog.dismiss() // Dismiss the dialog when "OK" is clicked
+            }
+            builder.create().show()
         }
 
         // Method to perform restore of game-related data
         fun performRestore() {
             val (restoredData, restoredStats) = backupManager.restoreGameData()
-            Toast.makeText(navController.context, "Restoration Performed. Loading Status...", Toast.LENGTH_LONG)
-                .show()
-            Toast.makeText(navController.context, "STATS: $restoredData", Toast.LENGTH_LONG).show()
+
+            //dialogue box for restoration msg
+            val builder = AlertDialog.Builder(this)
+            builder.setTitle("Restoration Completed")
+            builder.setMessage("Restoration performed. Loading status...\n\nSTATS: $restoredData")
+            builder.setPositiveButton("OK") { dialog, _ ->
+                dialog.dismiss() // Dismiss the dialog when "OK" is clicked
+            }
+            builder.create().show()
         }
 
         fun winningpos() {
