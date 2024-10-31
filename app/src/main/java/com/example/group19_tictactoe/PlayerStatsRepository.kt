@@ -4,7 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 
 class PlayerStatsRepository(context: Context) {
-    private val preferences: SharedPreferences = context.getSharedPreferences("player_stats", Context.MODE_PRIVATE)
+    private val preferences: SharedPreferences =
+        context.getSharedPreferences("player_stats", Context.MODE_PRIVATE)
 
     fun updateStats(won: String) {
         val totalGames = preferences.getInt("total_games", 0) + 1

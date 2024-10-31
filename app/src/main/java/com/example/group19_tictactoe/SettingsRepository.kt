@@ -4,7 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 
 class SettingsRepository(context: Context) {
-    private val preferences: SharedPreferences = context.getSharedPreferences("game_settings", Context.MODE_PRIVATE)
+    private val preferences: SharedPreferences =
+        context.getSharedPreferences("game_settings", Context.MODE_PRIVATE)
 
     fun saveDifficulty(level: String) {
         preferences.edit().putString("difficulty", level).apply()
