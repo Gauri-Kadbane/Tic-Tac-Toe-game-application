@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -68,7 +71,7 @@ sealed class Screen(val route: String) {
 
 class MainActivity : ComponentActivity() {
 
-    private var game_difficulty: String = "Medium"
+    private val gameViewModel: GameViewModel by viewModels()
     private var gameRepository: GameRepository = GameRepository(this)
 
     private lateinit var playerStatsRepository: PlayerStatsRepository
@@ -80,7 +83,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             T3Theme {
-                MainApp()
+                MainApp(gameViewModel)
             }
             playerStatsRepository = PlayerStatsRepository(this)
             settingsRepository = SettingsRepository(this)
@@ -88,10 +91,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    fun MainApp() {
+    fun MainApp(gameViewModel: GameViewModel) {
         val navController = rememberNavController()
 
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
@@ -103,16 +105,13 @@ class MainActivity : ComponentActivity() {
                 composable(Screen.Game.route) {
                     GameScreen(
                         navController,
-                        game_difficulty
+                        gameViewModel
                     )
-                } // Pass the existing game_difficulty
+                }
                 composable(Screen.Settings.route) {
                     SettingsScreen(
                         navController = navController,
-                        selectedDifficulty = game_difficulty, // Pass the current difficulty
-                        onDifficultySelected = { selectedDifficulty ->
-                            game_difficulty = selectedDifficulty // Update game_difficulty directly
-                        }
+                        gameViewModel = gameViewModel
                     )
                 }
                 composable(Screen.PastGames.route) { PastGamesScreen(navController) }
@@ -122,12 +121,12 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    fun GameScreen(navController: NavController, gameDifficulty: String) {
-        var boardState by remember { mutableStateOf(Array(3) { CharArray(3) { ' ' } }) }
-        var currentPlayer by remember { mutableStateOf('X') }
-        var winner by remember { mutableStateOf("") }
-        var winningPositions by remember { mutableStateOf(setOf<Pair<Int, Int>>()) } // To track winning positions
-        var win = ""
+    fun GameScreen(navController: NavController, gameViewModel: GameViewModel) {
+        val boardState = gameViewModel.boardState
+        val currentPlayer = gameViewModel.currentPlayer
+        val winner = gameViewModel.winner
+        val winningPositions = gameViewModel.winningPositions
+        val gameDifficulty = gameViewModel.gameDifficulty
 
         // Method to reset game data, stats, and settings
         fun resetGameData() {
@@ -170,118 +169,101 @@ class MainActivity : ComponentActivity() {
         fun winningpos() {
             // Check rows, columns, and diagonals for a winner
             for (i in 0 until 3) {
-                if (boardState[i][0] != ' ' && boardState[i][0] == boardState[i][1] && boardState[i][1] == boardState[i][2]) {
-                    winningPositions = setOf(Pair(i, 0), Pair(i, 1), Pair(i, 2)) // Row winner
-
+                if (boardState.value[i][0] != ' ' && boardState.value[i][0] == boardState.value[i][1] && boardState.value[i][1] == boardState.value[i][2]) {
+                    winningPositions.value = setOf(Pair(i, 0), Pair(i, 1), Pair(i, 2)) // Row winner
                 }
-                if (boardState[0][i] != ' ' && boardState[0][i] == boardState[1][i] && boardState[1][i] == boardState[2][i]) {
-                    winningPositions = setOf(Pair(0, i), Pair(1, i), Pair(2, i)) // Column winner
-
+                if (boardState.value[0][i] != ' ' && boardState.value[0][i] == boardState.value[1][i] && boardState.value[1][i] == boardState.value[2][i]) {
+                    winningPositions.value = setOf(Pair(0, i), Pair(1, i), Pair(2, i)) // Column winner
                 }
             }
             // Check diagonals
-            if (boardState[0][0] != ' ' && boardState[0][0] == boardState[1][1] && boardState[1][1] == boardState[2][2]) {
-                winningPositions = setOf(Pair(0, 0), Pair(1, 1), Pair(2, 2)) // Diagonal winner
-
+            if (boardState.value[0][0] != ' ' && boardState.value[0][0] == boardState.value[1][1] && boardState.value[1][1] == boardState.value[2][2]) {
+                winningPositions.value = setOf(Pair(0, 0), Pair(1, 1), Pair(2, 2)) // Diagonal winner
             }
-            if (boardState[0][2] != ' ' && boardState[0][2] == boardState[1][1] && boardState[1][1] == boardState[2][0]) {
-                winningPositions = setOf(Pair(0, 2), Pair(1, 1), Pair(2, 0)) // Diagonal winner
-
+            if (boardState.value[0][2] != ' ' && boardState.value[0][2] == boardState.value[1][1] && boardState.value[1][1] == boardState.value[2][0]) {
+                winningPositions.value = setOf(Pair(0, 2), Pair(1, 1), Pair(2, 0)) // Diagonal winner
             }
-
         }
 
         // Function to handle player moves
         fun makeMove(row: Int, col: Int) {
-            if (boardState[row][col] == ' ' && winner.isEmpty()) {
-                boardState[row][col] = currentPlayer
-                win = getWinner(boardState)
+            if (boardState.value[row][col] == ' ' && winner.value.isEmpty()) {
+                boardState.value[row][col] = currentPlayer.value
+                val win = getWinner(boardState.value)
                 if (win.isEmpty()) {
-                    win = isDraw(boardState)
-                    winner = win
-
-                } else
-                    winner = win
+                    gameViewModel.winner.value = isDraw(boardState.value)
+                } else {
+                    gameViewModel.winner.value = win
+                }
                 winningpos()
 
-                if (winner.isEmpty()) {
-                    currentPlayer = if (currentPlayer == 'X') 'O' else 'X' // Alternate player
+                if (winner.value.isEmpty()) {
+                    currentPlayer.value = if (currentPlayer.value == 'X') 'O' else 'X'
 
-                    if (currentPlayer == 'O') {
-                        val aiMoveResult =
-                            aiMove(boardState, 'O', 'X', gameDifficulty) // AI makes its move
+                    if (currentPlayer.value == 'O') {
+                        val aiMoveResult = aiMove(boardState.value, 'O', 'X', gameDifficulty.value)
 
                         if (aiMoveResult != null) {
                             val (row, col) = aiMoveResult
-                            boardState[row][col] = currentPlayer
+                            boardState.value[row][col] = currentPlayer.value
                         }
                     }
 
-                    win = getWinner(boardState)
-                    if (win.isEmpty()) {
-                        win = isDraw(boardState)
-                        winner = win
-                    } else
-                        winner = win
+                    val newWin = getWinner(boardState.value)
+                    if (newWin.isEmpty()) {
+                        gameViewModel.winner.value = isDraw(boardState.value)
+                    } else {
+                        gameViewModel.winner.value = newWin
+                    }
 
                     winningpos()
 
-                    if (winner.isEmpty()) {
-                        currentPlayer = if (currentPlayer == 'O') 'X' else 'O' // Alternate player
+                    if (winner.value.isEmpty()) {
+                        currentPlayer.value = if (currentPlayer.value == 'O') 'X' else 'O'
                     }
-
                 }
             }
         }
 
-        // Reset game
+        // Reset game without clearing current state
         fun resetGame() {
-            boardState = Array(3) { CharArray(3) { ' ' } }
-            currentPlayer = 'X'
-            winner = ""
-            winningPositions = setOf()
+            boardState.value = Array(3) { CharArray(3) { ' ' } }
+            currentPlayer.value = 'X'
+            winner.value = ""
+            winningPositions.value = setOf()
         }
 
         fun getCurrentDate(): String {
-            // Implement your date fetching logic here
             val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
             return dateFormat.format(Date())
         }
 
         fun endGame() {
-            val date = getCurrentDate() // Implement this function to fetch the current date
-            // Add game record to the database
-            Log.d("GameRecord", "Date: $date, Winner: $winner, Difficulty: $gameDifficulty")
-            gameRepository.addGameRecord(date, winner, gameDifficulty)
+            val date = getCurrentDate()
+            Log.d("GameRecord", "Date: $date, Winner: ${winner.value}, Difficulty: ${gameDifficulty.value}")
+            gameRepository.addGameRecord(date, winner.value, gameDifficulty.value)
         }
 
         // Show the winner mark temporarily
-        LaunchedEffect(winner) {
-            if (winner.isNotEmpty()) {
-                delay(4000) // Wait for 4 seconds
+        LaunchedEffect(winner.value) {
+            if (winner.value.isNotEmpty()) {
+                delay(4000)
                 endGame()
-                if (winner == "X")
-                    playerStatsRepository.updateStats(winner)
+                if (winner.value == "X")
+                    playerStatsRepository.updateStats(winner.value)
                 else
-                    playerStatsRepository.updateStats(winner)
-                settingsRepository.saveDifficulty(gameDifficulty)
-                resetGame() // Reset the game after displaying the winner
-
-            } else if (winner == "Draw") {
-                delay(4000) // Wait for 4 second
+                    playerStatsRepository.updateStats(winner.value)
+                settingsRepository.saveDifficulty(gameDifficulty.value)
+                resetGame()
+            } else if (winner.value == "Draw") {
+                delay(4000)
                 endGame()
-                settingsRepository.saveDifficulty(gameDifficulty)
-                resetGame() // Reset the game after displaying the draw
-
+                settingsRepository.saveDifficulty(gameDifficulty.value)
+                resetGame()
             }
-
         }
 
-
         Scaffold(
-//            topBar = {
-//                TopAppBar(title = { Text("TIC-TAC-TOE") })
-//            }
             topBar = {
                 TopAppBar(
                     title = {
@@ -323,8 +305,6 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
-
-
         ) { padding ->
 
             Column(
@@ -336,8 +316,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    //text = if (winner.isEmpty()) "Current Player: $currentPlayer" else "Winner: $winner",
-                    text = if (winner.isEmpty()) "Current Player: ${if (currentPlayer == 'X') "✖" else if (winner == "O") "❍" else currentPlayer}" else "Winner: ${if (winner == "X") "✖" else if (winner == "O") "❍" else winner}",
+                    text = if (winner.value.isEmpty()) "Current Player: ${if (currentPlayer.value == 'X') "✖" else "❍"}"
+                    else "Winner: ${if (winner.value == "X") "✖" else if (winner.value == "O") "❍" else winner.value}",
                     fontSize = 20.sp
                 )
 
@@ -354,12 +334,12 @@ class MainActivity : ComponentActivity() {
                             horizontalArrangement = Arrangement.Center
                         ) {
                             repeat(3) { col ->
-                                val isWinningPosition = winningPositions.contains(Pair(row, col))
+                                val isWinningPosition = winningPositions.value.contains(Pair(row, col))
                                 val boxColor = when {
-                                    winner == "Draw" -> Color(0xFFC0C0C0) // Set all boxes to silver if it's a draw
+                                    winner.value == "Draw" -> Color(0xFFC0C0C0) // Set all boxes to silver if it's a draw
                                     isWinningPosition -> Color(0xFFC0C0C0) // Winning boxes turn silver
-                                    boardState[row][col] == 'X' -> Color(0xFFDC685A)
-                                    boardState[row][col] == 'O' -> Color(0xFFECAF4F)
+                                    boardState.value[row][col] == 'X' -> Color(0xFFDC685A)
+                                    boardState.value[row][col] == 'O' -> Color(0xFFECAF4F)
                                     else -> Color(0xFF78BEC5)
                                 }
 
@@ -373,7 +353,7 @@ class MainActivity : ComponentActivity() {
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = when (boardState[row][col]) {
+                                        text = when (boardState.value[row][col]) {
                                             'X' -> "✖"
                                             'O' -> "❍"
                                             else -> ""
@@ -387,7 +367,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-
 
                 Button(
                     onClick = { resetGame() }, colors = ButtonDefaults.buttonColors(
@@ -425,7 +404,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween // Change made here
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Button(
                         onClick = { performBackup() }, colors = ButtonDefaults.buttonColors(
@@ -449,10 +428,7 @@ class MainActivity : ComponentActivity() {
                         Text("Reset Data")
                     }
                 }
-
             }
-
-
         }
     }
 
@@ -460,8 +436,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     fun SettingsScreen(
         navController: NavController,
-        selectedDifficulty: String,
-        onDifficultySelected: (String) -> Unit // Add this parameter
+        gameViewModel: GameViewModel
     ) {
         Scaffold(
             topBar = {
@@ -481,7 +456,7 @@ class MainActivity : ComponentActivity() {
 
                 // Difficulty Radio Buttons
                 val difficultyLevels = listOf("Easy", "Medium", "Hard")
-                var selectedDifficulty by remember { mutableStateOf("Easy") }
+                var currentDifficulty by remember { mutableStateOf(gameViewModel.gameDifficulty.value) }
 
                 Column {
                     difficultyLevels.forEach { level ->
@@ -495,10 +470,10 @@ class MainActivity : ComponentActivity() {
                                 colors = RadioButtonDefaults.colors(
                                     Color(0xFF00897B)
                                 ),
-                                selected = selectedDifficulty == level,
+                                selected = currentDifficulty == level,
                                 onClick = {
-                                    selectedDifficulty = level
-                                    onDifficultySelected(level) // Update game_difficulty
+                                    currentDifficulty = level
+                                    gameViewModel.gameDifficulty.value = level // Update game difficulty
                                 }
                             )
                             Text(level)
@@ -533,18 +508,18 @@ class MainActivity : ComponentActivity() {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
-                verticalArrangement = Arrangement.SpaceBetween // Space between title and button
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
                 // Title with yellow background
                 Text(
                     text = "Past Games",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFF00897B)) // Yellow background
-                        .padding(16.dp), // Padding around the text
+                        .background(Color(0xFF00897B))
+                        .padding(16.dp),
                     style = MaterialTheme.typography.headlineMedium,
                     color = Color.White,
-                    textAlign = TextAlign.Center // Center the text
+                    textAlign = TextAlign.Center
                 )
 
                 // Back button at the bottom
@@ -554,8 +529,8 @@ class MainActivity : ComponentActivity() {
                         containerColor = Color(0xFF00897B)
                     ),
                     modifier = Modifier
-                        .align(Alignment.CenterHorizontally) // Center the button horizontally
-                        .padding(16.dp) // Padding around the button
+                        .align(Alignment.CenterHorizontally)
+                        .padding(16.dp)
                 ) {
                     Text("Back to Game")
                 }
@@ -577,22 +552,19 @@ class MainActivity : ComponentActivity() {
                 // Display game records
                 LazyColumn(
                     modifier = Modifier
-                        .weight(1f) // Take remaining space
-                        .fillMaxSize() // Fill available space for scrolling
+                        .weight(1f)
+                        .fillMaxSize()
                 ) {
                     items(gameRecords) { game ->
-                        GameRecordRow(game) // Call a composable to display each game record in a row
+                        GameRecordRow(game)
                     }
                 }
-
-
             }
         }
     }
 
     @Composable
     fun GameRecordRow(game: GameRecord) {
-        // Layout for a single game record in a table row
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -604,7 +576,6 @@ class MainActivity : ComponentActivity() {
             Text(game.difficulty, modifier = Modifier.weight(1f))
         }
     }
-
 
     @Composable
     private fun Greeting(name: String, modifier: Modifier = Modifier) {
@@ -627,19 +598,17 @@ class MainActivity : ComponentActivity() {
                     Modifier.padding(innerPadding)
                 ) {
                     composable(Screen.Game.route) {
+                        val gameViewModel: GameViewModel = viewModel()
                         GameScreen(
                             navController,
-                            game_difficulty
+                            gameViewModel
                         )
-                    } // Pass the existing game_difficulty
+                    }
                     composable(Screen.Settings.route) {
+                        val gameViewModel: GameViewModel = viewModel()
                         SettingsScreen(
                             navController = navController,
-                            selectedDifficulty = game_difficulty, // Pass the current difficulty
-                            onDifficultySelected = { selectedDifficulty ->
-                                game_difficulty =
-                                    selectedDifficulty // Update game_difficulty directly
-                            }
+                            gameViewModel = gameViewModel
                         )
                     }
                     composable(Screen.PastGames.route) { PastGamesScreen(navController) }
@@ -656,7 +625,6 @@ class MainActivity : ComponentActivity() {
     ): Pair<Int, Int>? {
 
         if (board.all { row -> row.all { cell -> cell != ' ' } }) {
-            // Return null if no moves are available (indicating a draw)
             return null
         }
 
@@ -664,10 +632,10 @@ class MainActivity : ComponentActivity() {
             return randomMove(board)
         } else if (difficulty == "Medium") {
             val randomNum = (0..1).random()
-            if (randomNum == 0) {
-                return randomMove(board)
+            return if (randomNum == 0) {
+                randomMove(board)
             } else {
-                return findBestMove(board, ai, human)
+                findBestMove(board, ai, human)
             }
         } else if (difficulty == "Hard") {
             return findBestMove(board, ai, human)
@@ -676,7 +644,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun randomMove(board: Array<CharArray>): Pair<Int, Int>? {
-        var options = mutableListOf<Pair<Int, Int>>()
+        val options = mutableListOf<Pair<Int, Int>>()
         for (i in 0..2) {
             for (j in 0..2) {
                 if (board[i][j] == ' ') {
@@ -686,7 +654,7 @@ class MainActivity : ComponentActivity() {
         }
 
         if (options.isEmpty()) {
-            return null // No moves left
+            return null
         }
 
         val randomNum = (0 until options.size).random()
@@ -724,7 +692,6 @@ class MainActivity : ComponentActivity() {
         board: Array<CharArray>, depth: Int, isMaximizing: Boolean,
         player: Char, opponent: Char, alpha: Int, beta: Int
     ): Int {
-        //Psuedocode found here: https://github.com/GeorgeSeif/Tic-Tac-Toe-AI
         val winner = getWinner(board)
         if (winner == player.toString()) {
             return 10 - depth
@@ -747,13 +714,13 @@ class MainActivity : ComponentActivity() {
                         board[i][j] = player
                         val score = minimax(
                             board, depth + 1, false,
-                            player, opponent, alpha, beta
+                            player, opponent, newAlpha, newBeta
                         )
                         board[i][j] = ' '
                         bestScore = maxOf(bestScore, score)
                         newAlpha = maxOf(newAlpha, score)
                         if (newBeta <= newAlpha) {
-                            break // Beta cutoff
+                            break
                         }
                     }
                 }
@@ -767,13 +734,13 @@ class MainActivity : ComponentActivity() {
                         board[i][j] = opponent
                         val score = minimax(
                             board, depth + 1, true,
-                            player, opponent, alpha, beta
+                            player, opponent, newAlpha, newBeta
                         )
                         board[i][j] = ' '
                         bestScore = minOf(bestScore, score)
                         newBeta = minOf(newBeta, score)
                         if (newBeta <= newAlpha) {
-                            break // Alpha cutoff
+                            break
                         }
                     }
                 }
