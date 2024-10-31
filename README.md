@@ -44,16 +44,16 @@ This project is an Android app of Tic-Tac-Toe, where a human can play against an
 ## Usage
 1. **Game Screen**: Start a new game, view the current player or winner, and restart the game.
 
-![Game Screen](documentation/GameScreen.png)
+<img src="documentation/GameScreen.png" alt="Game Screen" width="300"/>
 
 2. **Settings Screen**: Adjust the difficulty level and return to the game.
 
-![Settings Screen](documentation/SettingsScreen.png)
+<img src="documentation/SettingsScreen.png" alt="Settings Screen" width="300"/>
 
 3. **Past Games Screen**: Review previous games.
 
-![Past Games Screen](documentation/PastGamesScreen.png)
+<img src="documentation/PastGamesScreen.png" alt="Past Games Screen" width="300"/>
 
 4. **Backup and Restore**: Back up and restore game data and settings.
 
-![Backup Screen](documentation/BackupScreen.png)
+<img src="documentation/BackupScreen.png" alt="Backup Screen" width="300"/>
