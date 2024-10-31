@@ -71,6 +71,7 @@ sealed class Screen(val route: String) {
 
 class MainActivity : ComponentActivity() {
 
+
     private val gameViewModel: GameViewModel by viewModels()
     private var gameRepository: GameRepository = GameRepository(this)
 
@@ -200,6 +201,7 @@ class MainActivity : ComponentActivity() {
                 if (winner.value.isEmpty()) {
                     currentPlayer.value = if (currentPlayer.value == 'X') 'O' else 'X'
 
+
                     if (currentPlayer.value == 'O') {
                         val aiMoveResult = aiMove(boardState.value, 'O', 'X', gameDifficulty.value)
 
@@ -234,14 +236,23 @@ class MainActivity : ComponentActivity() {
         }
 
         fun getCurrentDate(): String {
-            val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+            // Implement your date fetching logic here
+            val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
             return dateFormat.format(Date())
         }
 
         fun endGame() {
-            val date = getCurrentDate()
-            Log.d("GameRecord", "Date: $date, Winner: ${winner.value}, Difficulty: ${gameDifficulty.value}")
-            gameRepository.addGameRecord(date, winner.value, gameDifficulty.value)
+            val date = getCurrentDate() // Implement this function to fetch the current date
+            // Add game record to the database
+            Log.d("GameRecord", "Date: $date, Winner: $winner, Difficulty: $gameDifficulty")
+            if(winner=="X")
+            gameRepository.addGameRecord(date, "Human", gameDifficulty)
+
+            else if(winner=="O")
+                gameRepository.addGameRecord(date, "Computer", gameDifficulty)
+
+            else
+                gameRepository.addGameRecord(date, winner, gameDifficulty)
         }
 
         // Show the winner mark temporarily
@@ -264,6 +275,9 @@ class MainActivity : ComponentActivity() {
         }
 
         Scaffold(
+//            topBar = {
+//                TopAppBar(title = { Text("TIC-TAC-TOE") })
+//            }
             topBar = {
                 TopAppBar(
                     title = {
@@ -305,6 +319,8 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+
+
         ) { padding ->
 
             Column(
